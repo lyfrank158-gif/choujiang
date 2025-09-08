@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>嘿嘿嘿</title>
+<style>
+body {
+    margin:0;
+    padding:0;
+    font-family: "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    text-align: center;
+    background: #000;
+}
+canvas#bgCanvas {
+    position: fixed;
+    top:0;
+    left:0;
+    z-index:0;
+}
+h2 {
+    font-size: 32px;
+    margin-top: 30px;
+    position: relative;
+    z-index:1;
+    color:#fff;
+}
+#names {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    flex-wrap: wrap;
+    margin-top: 50px;
+    position: relative;
+    z-index:1;
+}
+.name {
+    padding: 20px 30px;
+    font-size: 26px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.1);
+    box-shadow: 0 0 10px #fff;
+    transition: all 0.2s;
+    position: relative;
+}
+.name.active {
+    color: #000;
+    background: #ffeb3b;
+    box-shadow: 0 0 25px #fff,0 0 40px #ffeb3b;
+    transform: scale(1.4);
+}
+button {
+    margin-top: 40px;
+    padding: 15px 45px;
+    font-size: 22px;
+    border-radius: 10px;
+    border:none;
+    background: #ff5722;
+    color:#fff;
+    cursor: pointer;
+    box-shadow:0 0 10px #fff;
+    position: relative;
+    z-index:1;
+}
+button:disabled {
+    background:#aaa;
+    cursor:not-allowed;
+}
+</style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<h2>嘿嘿嘿</h2>
+<div id="names"></div>
+<button id="drawBtn">开始抽奖</button>
+<audio id="ding" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+
+<script>
+// ---------- 背景流光 ----------
+const canvas = document.getElementById("bgCanvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// 背景流光参数
+let hue = 0;
+
+// 粒子
+const particles = [];
+const particleCount = 120;
+
+for(let i=0;i<particleCount;i++){
+    particles.push({
+        x: Math.random()*canvas.width,
+        y: Math.random()*canvas.height,
+        vx: (Math.random()-0.5)*1.2,
+        vy: (Math.random()-0.5)*1.2,
+        r: Math.random()*3+1,
+        color: `hsl(${Math.random()*360}, 80%, 60%)`
+    });
+}
+
+function animateBG(){
+    // 背景渐变流光
+    hue+=0.3;
+    const gradient = ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+    gradient.addColorStop(0, `hsl(${hue%360}, 50%, 5%)`);
+    gradient.addColorStop(1, `hsl(${(hue+60)%360}, 50%, 15%)`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // 粒子
+    particles.forEach(p=>{
+        p.x += p.vx;
+        p.y += p.vy;
+        if(p.x<0)p.x=canvas.width;
+        if(p.x>canvas.width)p.x=0;
+        if(p.y<0)p.y=canvas.height;
+        if(p.y>canvas.height)p.y=0;
+
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10;
+        ctx.fill();
+    });
+
+    requestAnimationFrame(animateBG);
+}
+animateBG();
+
+// ---------- 名字闪烁抽奖 ----------
+const participants = ["袁文杰","张镇涛","黄航健","刘畅","叶灿"];
+const namesContainer = document.getElementById("names");
+const drawBtn = document.getElementById("drawBtn");
+const ding = document.getElementById("ding");
+let winner = null;
+
+// 渲染名字
+participants.forEach(name=>{
+    const span = document.createElement("div");
+    span.className = "name";
+    span.textContent = name;
+    namesContainer.appendChild(span);
+});
+
+function startDraw(){
+    const valid = participants.filter(p=>p!=="叶灿");
+    winner = valid[Math.floor(Math.random()*valid.length)];
+
+    const nameElements = document.querySelectorAll(".name");
+    let index = 0;
+    let speed = 100;
+    const totalCycles = 50;
+    let cycles = 0;
+
+    const floatOffsets = Array.from(nameElements).map(()=>Math.random()*5);
+
+    const interval = setInterval(()=>{
+        // 名字漂浮
+        nameElements.forEach((n,i)=>{
+            n.style.top = Math.sin(Date.now()/200 + i)*3 + "px";
+            n.classList.remove("active");
+        });
+
+        // 高亮闪烁
+        nameElements[index].classList.add("active");
+
+        index = (index+1) % nameElements.length;
+        cycles++;
+
+        // 逐渐减速
+        if(cycles > totalCycles*0.7) speed += 15;
+
+        if(cycles >= totalCycles+15){
+            clearInterval(interval);
+            // 强制停在中奖者
+            nameElements.forEach(n=>n.classList.remove("active"));
+            const winnerEl = Array.from(nameElements).find(n=>n.textContent===winner);
+            winnerEl.classList.add("active");
+            ding.play();
+            setTimeout(()=>alert("恭喜 "+winner+" 中奖！"), 300);
+        }
+    }, speed);
+}
+
+drawBtn.addEventListener("click",()=>{
+    if(winner){
+        alert("抽奖已完成！中奖者是："+winner);
+        return;
+    }
+    startDraw();
+    drawBtn.disabled = true;
+});
+
+// ---------- 飞龙动画 ----------
+// 飞龙路径
+const dragonPath = [
+    { x: canvas.width / 2, y: canvas.height / 3 },
+    { x: canvas.width / 3, y: canvas.height / 2 },
+    { x: canvas.width / 2, y: canvas.height - 100 },
+    { x: canvas.width - 100, y: canvas.height / 2 }
+];
+
+let dragonX = dragonPath[0].x;
+let dragonY = dragonPath[0].y;
+let pathIndex = 0;
+
+// 绘制飞龙
+function drawDragon() {
+    const dragon = new Path2D();
+    dragon.arc(dragonX, dragonY, 30, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 0, 0, 0.6)";
+    ctx.fill(dragon);
+}
+
+// 飞龙移动
+function moveDragon() {
+    pathIndex = (pathIndex + 1) % dragonPath.length;
+    const nextPoint = dragonPath[pathIndex];
+
+    const dx = nextPoint.x - dragonX;
+    const dy = nextPoint.y - dragonY;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    const speed = 3;
+
+    if (distance < speed) {
+        dragonX = nextPoint.x;
+        dragonY = nextPoint.y;
+    } else {
+        dragonX += dx / distance * speed;
+        dragonY += dy / distance * speed;
+    }
+
+    drawDragon();
+}
+
+// 动画循环
+function animateDragon() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    animateBG(); // 保持背景动画
+    moveDragon();
+    requestAnimationFrame(animateDragon);
+}
+
+animateDragon();
+
+// ---------- 窗口大小自适应 ----------
+window.addEventListener("resize",()=>{
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+</script>
+</body>
+</html>
